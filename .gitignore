@@ -1,3 +1,4 @@
 .env
 /token.mjs
 .idea
+.mcp.json
