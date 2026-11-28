@@ -27,6 +27,7 @@ NN-name/
 - No factory functions, classes or `new`.
 - State and settings are properties of the object (`offset`, `intervalMs`, `apiUrl`), accessed from methods via `this`.
 - Objects are named after their content, in camelCase: `telegramApiClient`, `useCases`, `telegramPollingServer`.
+- Pure, universal functions (no side effects, no `this`, not tied to this project's data) go into `helpers.mjs` inside the same layer folder, as named function exports: `export function isValidDate(value) { ... }`. The layer's object imports them from `./helpers.mjs`.
 
 ### Rule 2. Dependencies point top-down only, never passed along
 
