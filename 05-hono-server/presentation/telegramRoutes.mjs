@@ -34,7 +34,7 @@ export const telegramRoutes = {
         await useCases.startBot(chatId)
       } else if (command === '/weather') {
         // Город может быть из нескольких слов: "Нижний Новгород"
-        await useCases.showWeather(chatId, args.join(' '))
+        await useCases.showWeather(chatId, args.join('_'))
       } else if (command === '/convert') {
         // Всё после суммы — валюта; лишние слова не пройдут проверку формата
         const [amount = '', ...currency] = args

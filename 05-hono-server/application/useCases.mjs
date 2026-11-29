@@ -1,4 +1,5 @@
 import { telegramApiClient } from '../adapters/telegramApiClient.mjs'
+import { weatherApiClient } from '../adapters/weatherApiClient.mjs'
 import { parseAmount, isCurrencyCode } from './helpers.mjs'
 
 // Сценарии сервера.
@@ -25,7 +26,7 @@ export const useCases = {
     await telegramApiClient.sendMessage(chatId, text)
   },
 
-  // Команда /weather <город> — пока заглушка.
+  // Команда /weather <город> — текущая погода через WeatherAPI.
   async showWeather(chatId, city) {
     console.log('/weather', { city })
     if (!city) {
@@ -35,7 +36,31 @@ export const useCases = {
       )
       return
     }
-    await telegramApiClient.sendMessage(chatId, `Прогноз погоды для «${city}» ещё в разработке 🚧`)
+
+    let weather
+    try {
+      weather = await weatherApiClient.getCurrentWeather(city)
+    } catch (error) {
+      console.error(error.message)
+      await telegramApiClient.sendMessage(chatId, 'Не удалось получить погоду, попробуй позже 😔')
+      return
+    }
+
+    if (!weather) {
+      await telegramApiClient.sendMessage(chatId, `Не нашёл город «${city}» 🤷`)
+      return
+    }
+
+    // Скорость ветра: км/ч → м/с
+    const windMs = Math.round(weather.windKph / 3.6)
+    const text = [
+      `🌍 ${weather.city}, ${weather.country}`,
+      `🌡 ${weather.temperature}°C, ощущается как ${weather.feelsLike}°C`,
+      `☁️ ${weather.condition}`,
+      `💧 Влажность: ${weather.humidity}%`,
+      `💨 Ветер: ${windMs} м/с`,
+    ].join('\n')
+    await telegramApiClient.sendMessage(chatId, text)
   },
 
   // Команда /convert <сумма> <валюта> — пока заглушка, перевод всегда в рубли.
