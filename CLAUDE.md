@@ -23,10 +23,11 @@ NN-name/
 
 ### Rule 1. One layer — one object literal
 
-- Each layer is **one object literal** with methods: `export const telegramApiClient = { ... }`.
-- No factory functions, classes or `new`.
-- State and settings are properties of the object (`offset`, `intervalMs`, `apiUrl`), accessed from methods via `this`.
-- Objects are named after their content, in camelCase: `telegramApiClient`, `useCases`, `telegramPollingServer`.
+- Each module of a layer is **one object literal** with methods: `export const telegramApiClient = { ... }`. This covers the layer's entry file (`httpServer`, `useCases`, each client in `adapters/`) and any extra modules inside the layer, such as Hono route groups.
+- No factory functions or own classes for these modules. Library instances (`new Hono()`) are fine as object properties.
+- State and settings are properties of the object (`offset`, `intervalMs`, `apiUrl`, `webhookSecret`), accessed from methods via `this`.
+- Objects are named after their content, in camelCase: `telegramApiClient`, `useCases`, `httpServer`, `telegramRoutes`.
+- Hono route group (`presentation/telegramRoutes.mjs`): an object with `app: new Hono()` and a `setupRoutes()` method that registers its middleware and routes on `this.app`. The module calls `telegramRoutes.setupRoutes()` itself, right after the object, so routes are registered on import. The server only mounts the group, one line per group: `this.app.route('/telegram', telegramRoutes.app)`. Don't call `setupRoutes()` anywhere else, or routes get registered twice. Settings the server also needs (like `webhookSecret`) are read from the object: `telegramRoutes.webhookSecret`.
 - Pure, universal functions (no side effects, no `this`, not tied to this project's data) go into `helpers.mjs` inside the same layer folder, as named function exports: `export function isValidDate(value) { ... }`. The layer's object imports them from `./helpers.mjs`.
 
 ### Rule 2. Dependencies point top-down only, never passed along
@@ -65,6 +66,7 @@ NN-name/
 2. New bot behaviour → add a method to `useCases`.
 3. A new type of incoming event or command → add a branch in `telegramPollingServer.poll()` that calls the right `useCases` method.
 4. A new external service → a new object literal in `adapters/`.
+5. A new group of HTTP routes → a new object literal in `presentation/` (`xxxRoutes.mjs`, with `app` and `setupRoutes()`, called at the bottom of the module), mounted in `httpServer.setupRoutes()` with one line: `this.app.route('/prefix', xxxRoutes.app)`.
 
 ## Style
 

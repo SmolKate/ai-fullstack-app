@@ -1,48 +1,21 @@
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
-import { useCases } from '../application/useCases.mjs'
-import { isValidDate } from './helpers.mjs'
+import { telegramApiClient } from '../adapters/telegramApiClient.mjs'
+import { telegramRoutes } from './telegramRoutes.mjs'
 
-// HTTP-сервер на Hono: разбирает запрос, вызывает нужный useCase и отдаёт JSON.
+// HTTP-сервер на Hono: собирает группы маршрутов и запускается.
 
 export const httpServer = {
-  port: 3000,
-  // Публичный HTTPS-адрес сервера (например, от ngrok), задаётся при запуске
-  publicUrl: 'https://unsaved-reward-scavenger.ngrok-free.dev',
+  // Настройки берём из переменных окружения (файл .env)
+  port: Number(process.env.PORT) || 3000,
+  // Публичный HTTPS-адрес сервера (например, от ngrok)
+  publicUrl: process.env.PUBLIC_URL,
   webhookPath: '/telegram/webhook',
   app: new Hono(),
 
-  // Регистрирует маршруты приложения.
+  // Собирает приложение из групп маршрутов: каждая группа — свой Hono со своим префиксом.
   setupRoutes() {
-    // Сюда Telegram присылает обновления
-    this.app.post(this.webhookPath, async (c) => {
-      const update = await c.req.json()
-      const message = update.message
-      if (message?.text) {
-        await useCases.echoMessage(message.chat.id, message.text)
-      }
-      return c.json({ ok: true })
-    })
-
-    // Остальные маршруты — только GET
-    this.app.use(async (c, next) => {
-      if (c.req.method !== 'GET') {
-        return c.json({ error: 'Method not allowed' }, 405)
-      }
-      await next()
-    })
-
-    this.app.get('/echo', (c) => c.json(useCases.echo(c.req.query())))
-
-    this.app.get('/schedule', (c) => {
-      const { from, to } = c.req.query()
-      if ((from && !isValidDate(from)) || (to && !isValidDate(to))) {
-        return c.json({ error: 'Даты from и to должны быть в формате YYYY-MM-DD' }, 400)
-      }
-      return c.json(useCases.getSchedule(from, to))
-    })
-
-    this.app.get('/technologies', (c) => c.json(useCases.getTechnologies()))
+    this.app.route('/telegram', telegramRoutes.app)
 
     // Неизвестный путь
     this.app.notFound((c) => c.json({ error: 'Not found' }, 404))
@@ -57,7 +30,8 @@ export const httpServer = {
         console.warn('PUBLIC_URL не задан — вебхук Telegram не установлен')
         return
       }
-      useCases.registerTelegramWebhook(`${this.publicUrl}${this.webhookPath}`)
+      const webhookUrl = `${this.publicUrl}${this.webhookPath}`
+      telegramApiClient.setWebhook(webhookUrl, telegramRoutes.webhookSecret)
     })
   },
 }

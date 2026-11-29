@@ -5,8 +5,8 @@
   "type": "module",
   "main": "index.mjs",
   "scripts": {
-    "start": "node index.mjs",
-    "debug": "node --watch --inspect-brk index.mjs",
+    "start": "node --env-file-if-exists=.env index.mjs",
+    "debug": "node --env-file-if-exists=.env --watch --inspect-brk index.mjs",
     "tunnel": "ngrok http 3000 --url https://unsaved-reward-scavenger.ngrok-free.dev"
   },
   "dependencies": {
