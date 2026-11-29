@@ -5,7 +5,9 @@
   "type": "module",
   "main": "index.mjs",
   "scripts": {
-    "start": "node index.mjs"
+    "start": "node index.mjs",
+    "debug": "node --watch --inspect-brk index.mjs",
+    "tunnel": "ngrok http 3000 --url https://unsaved-reward-scavenger.ngrok-free.dev"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

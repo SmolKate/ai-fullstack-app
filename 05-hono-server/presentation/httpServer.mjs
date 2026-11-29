@@ -7,11 +7,24 @@ import { isValidDate } from './helpers.mjs'
 
 export const httpServer = {
   port: 3000,
+  // Публичный HTTPS-адрес сервера (например, от ngrok), задаётся при запуске
+  publicUrl: 'https://unsaved-reward-scavenger.ngrok-free.dev',
+  webhookPath: '/telegram/webhook',
   app: new Hono(),
 
   // Регистрирует маршруты приложения.
   setupRoutes() {
-    // Разрешаем только GET-запросы
+    // Сюда Telegram присылает обновления
+    this.app.post(this.webhookPath, async (c) => {
+      const update = await c.req.json()
+      const message = update.message
+      if (message?.text) {
+        await useCases.echoMessage(message.chat.id, message.text)
+      }
+      return c.json({ ok: true })
+    })
+
+    // Остальные маршруты — только GET
     this.app.use(async (c, next) => {
       if (c.req.method !== 'GET') {
         return c.json({ error: 'Method not allowed' }, 405)
@@ -37,8 +50,14 @@ export const httpServer = {
 
   start() {
     this.setupRoutes()
-    serve({ fetch: this.app.fetch, port: this.port }, () =>
-      console.log(`Сервер запущен: http://localhost:${this.port}`),
-    )
+    serve({ fetch: this.app.fetch, port: this.port }, () => {
+      console.log(`Сервер запущен: http://localhost:${this.port}`)
+
+      if (!this.publicUrl) {
+        console.warn('PUBLIC_URL не задан — вебхук Telegram не установлен')
+        return
+      }
+      useCases.registerTelegramWebhook(`${this.publicUrl}${this.webhookPath}`)
+    })
   },
 }
