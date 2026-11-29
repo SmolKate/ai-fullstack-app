@@ -1,6 +1,7 @@
 import { telegramApiClient } from '../adapters/telegramApiClient.mjs'
 import { weatherApiClient } from '../adapters/weatherApiClient.mjs'
-import { parseAmount, isCurrencyCode } from './helpers.mjs'
+import { frankfurterApiClient } from '../adapters/frankfurterApiClient.mjs'
+import { parseAmount, isCurrencyCode, formatDate } from './helpers.mjs'
 
 // Сценарии сервера.
 
@@ -63,7 +64,7 @@ export const useCases = {
     await telegramApiClient.sendMessage(chatId, text)
   },
 
-  // Команда /convert <сумма> <валюта> — пока заглушка, перевод всегда в рубли.
+  // Команда /convert <сумма> <валюта> — перевод суммы в рубли по курсу Frankfurter.
   async convertCurrency(chatId, amountText, currencyText) {
     console.log('/convert', { amount: amountText, currency: currencyText })
     const amount = parseAmount(amountText)
@@ -75,9 +76,28 @@ export const useCases = {
       )
       return
     }
-    await telegramApiClient.sendMessage(
-      chatId,
-      `Конвертация ${amount} ${currency} в рубли ещё в разработке 🚧`,
-    )
+
+    let found
+    try {
+      found = await frankfurterApiClient.getRate(currency, 'RUB')
+    } catch (error) {
+      console.error(error.message)
+      await telegramApiClient.sendMessage(chatId, 'Не удалось получить курс, попробуй позже 😔')
+      return
+    }
+
+    if (!found) {
+      await telegramApiClient.sendMessage(chatId, `Не знаю валюту ${currency} 🤷`)
+      return
+    }
+
+    // Сумма в рублях: умножаем на курс, показываем до копеек
+    const rub = amount * found.rate
+    const format = (value) => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 })
+    const text = [
+      `💱 ${format(amount)} ${currency} = ${format(rub)} RUB`,
+      `Курс: 1 ${currency} = ${format(found.rate)} RUB (на ${formatDate(found.date)})`,
+    ].join('\n')
+    await telegramApiClient.sendMessage(chatId, text)
   },
 }
