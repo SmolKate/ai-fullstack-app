@@ -1,0 +1,48 @@
+@startuml C4_Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Level 3. Component — Bot application (05-hono-server)
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+Container_Ext(tunnel, "ngrok tunnel", "ngrok", "Public HTTPS address")
+
+Container_Boundary(app, "Bot application (Node.js, Hono)") {
+  Component(index, "index.mjs", "Entry point", "Imports httpServer and calls httpServer.start()")
+
+  Boundary(presentation, "presentation") {
+    Component(httpServer, "httpServer", "Object, Hono + @hono/node-server", "Mounts route groups, returns 404 for unknown paths, starts the server and sets the webhook")
+    Component(telegramRoutes, "telegramRoutes", "Object, Hono", "Checks the webhook secret, parses the message text into a command and arguments, calls the matching scenario")
+  }
+
+  Boundary(application, "application") {
+    Component(useCases, "useCases", "Object", "Scenarios: echoMessage, startBot, showWeather, convertCurrency. Builds the reply and sends it itself")
+  }
+
+  Boundary(adapters, "adapters") {
+    Component(telegramApiClient, "telegramApiClient", "Object, fetch", "setWebhook, sendMessage")
+    Component(weatherApiClient, "weatherApiClient", "Object, fetch", "getCurrentWeather(city)")
+    Component(frankfurterApiClient, "frankfurterApiClient", "Object, fetch", "getRate(base, quote)")
+  }
+}
+
+Rel_D(index, httpServer, "start()")
+Rel_D(tunnel, httpServer, "POST /telegram/webhook", "HTTP")
+Rel_D(httpServer, telegramRoutes, "Passes /telegram/* requests, reads webhookSecret")
+Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
+Rel_D(telegramRoutes, useCases, "startBot / showWeather / convertCurrency / echoMessage")
+Rel_D(useCases, telegramApiClient, "sendMessage(chatId, text)")
+Rel_D(useCases, weatherApiClient, "getCurrentWeather(city)")
+Rel_D(useCases, frankfurterApiClient, "getRate(currency, RUB)")
+Rel_D(telegramApiClient, telegram, "POST /setWebhook, /sendMessage", "HTTPS, JSON")
+Rel_D(weatherApiClient, weather, "GET /current.json", "HTTPS, JSON")
+Rel_D(frankfurterApiClient, frankfurter, "GET /rates", "HTTPS, JSON")
+
+' Слои друг под другом: presentation → application → adapters
+Lay_D(index, presentation)
+Lay_D(presentation, application)
+Lay_D(application, adapters)
+@enduml

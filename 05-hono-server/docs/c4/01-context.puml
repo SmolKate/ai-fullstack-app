@@ -1,0 +1,21 @@
+@startuml C4_Context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Level 1. System Context — Telegram bot
+
+Person(user, "User", "Messages the bot in Telegram: /start, /weather, /convert or any text")
+
+System(bot, "Telegram bot", "Receives updates via webhook, echoes messages, shows the weather and converts currency to rubles")
+
+System_Ext(telegram, "Telegram Bot API", "Delivers user messages to the bot and bot replies to the user")
+System_Ext(weather, "WeatherAPI.com", "Current weather in a city")
+System_Ext(frankfurter, "Frankfurter API", "Currency exchange rates")
+
+Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
+Rel(telegram, bot, "Sends updates", "HTTPS webhook")
+Rel(bot, telegram, "Registers the webhook, sends replies", "HTTPS, JSON")
+Rel(bot, weather, "Requests current weather", "HTTPS, JSON")
+Rel(bot, frankfurter, "Requests the exchange rate to RUB", "HTTPS, JSON")
+@enduml
