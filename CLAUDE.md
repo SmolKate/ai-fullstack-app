@@ -18,7 +18,9 @@ NN-name/
 ├── index.mjs                               ← entry point, startup only
 ├── adapters/telegramApiClient.mjs          ← external APIs
 ├── application/useCases.mjs                ← bot scenarios
-└── presentation/telegramPollingServer.mjs  ← receiving incoming events
+└── presentation/                           ← connection with the user
+    ├── telegramPollingServer.mjs           ← incoming events and routing (later httpServer + xxxRoutes)
+    └── telegramMessages.mjs                ← all texts sent to the user
 ```
 
 ### Rule 1. One layer — one object literal
@@ -34,7 +36,7 @@ NN-name/
 
 - Layer order from top to bottom: **presentation → application → adapters**.
 - An upper layer may import **any** lower layer directly, not only the adjacent one. For example, presentation imports both `useCases` and `telegramApiClient`.
-- A lower layer **never** imports an upper one.
+- A lower layer **never** imports an upper one. **The one exception (experiment):** `useCases` imports `telegramMessages` from presentation to take reply texts. The import is marked with a comment. Don't add other upward imports.
 - Dependencies are **not passed** through parameters down the chain. Each module imports what it needs itself. The same goes for config: `telegramApiClient` imports `TELEGRAM_TOKEN` itself.
 
 ### Rule 3. Layer responsibilities
@@ -44,13 +46,14 @@ NN-name/
 - No bot logic and no reply texts.
 
 **application** — the `useCases` object, holding all bot scenarios.
-- One scenario — one method, named after the action: `echoMessage`, later e.g. `replyToCommand`, and so on.
-- A method receives **only the values it needs** (`chatId`, `text`), not the whole `update` or `message`.
-- A scenario contains all of its logic: builds the reply, logs, and **sends** the message itself through the adapter.
+- One scenario — one method, named after the action: `echoMessage`, `startBot`, `showWeather`, `convertCurrency`, and so on.
+- A method receives **only the values it needs** (`chatId`, `city`), not the whole `update` or `message`.
+- A scenario contains all of its logic: validates input, calls adapters, logs, picks the right reply from `telegramMessages` and **sends** it itself through the adapter: `telegramApiClient.sendMessage(chatId, telegramMessages.weatherNotFound(city))`.
+- No reply texts inside `useCases`: only calls to `telegramMessages` methods.
 
-**presentation** — the entry point for incoming events (`telegramPollingServer`).
-- Polls Telegram, keeps the `offset`, filters updates.
-- Extracts the needed fields from an update and calls the matching `useCases` method.
+**presentation** — the connection with the user: everything the user sends us and everything we reply, plus routing (`httpServer`, `xxxRoutes`, earlier `telegramPollingServer`).
+- Receives incoming events (webhook or polling), filters updates, parses the command and its arguments, and calls the matching `useCases` method.
+- **All texts sent to the user** live in one object `telegramMessages` (`presentation/telegramMessages.mjs`). One method per reply, named after the command and the case: `start()`, `weatherNoCity()`, `weatherNotFound(city)`, `weather(weather)`. Methods only build text from the values they receive. Formatting for the user (dates, numbers) is here too, with pure functions in `presentation/helpers.mjs`.
 - No business logic and no direct sending of replies.
 
 **index.mjs** — only imports the server and calls `telegramPollingServer.start()`.
@@ -63,10 +66,11 @@ NN-name/
 ## Adding new functionality
 
 1. A new Telegram request → add a method to `telegramApiClient`.
-2. New bot behaviour → add a method to `useCases`.
-3. A new type of incoming event or command → add a branch in `telegramPollingServer.poll()` that calls the right `useCases` method.
-4. A new external service → a new object literal in `adapters/`.
-5. A new group of HTTP routes → a new object literal in `presentation/` (`xxxRoutes.mjs`, with `app` and `setupRoutes()`, called at the bottom of the module), mounted in `httpServer.setupRoutes()` with one line: `this.app.route('/prefix', xxxRoutes.app)`.
+2. New bot behaviour → add a method to `useCases` that sends its reply through `telegramApiClient`.
+3. A new type of incoming event or command → add a branch in the route handler (`telegramRoutes`, earlier `telegramPollingServer.poll()`) that calls the right `useCases` method.
+4. A new reply to the user → add a method to `telegramMessages`. Never write reply texts in `useCases` or in routes.
+5. A new external service → a new object literal in `adapters/`.
+6. A new group of HTTP routes → a new object literal in `presentation/` (`xxxRoutes.mjs`, with `app` and `setupRoutes()`, called at the bottom of the module), mounted in `httpServer.setupRoutes()` with one line: `this.app.route('/prefix', xxxRoutes.app)`.
 
 ## Style
 

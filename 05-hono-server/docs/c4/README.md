@@ -47,7 +47,8 @@
 ## Уровень 3. Component
 
 Из каких модулей состоит контейнер «Приложение бота». Модули сгруппированы по слоям чистой архитектуры;
-зависимости направлены только сверху вниз: **presentation → application → adapters**.
+зависимости направлены сверху вниз: **presentation → application → adapters**.
+Одно исключение (эксперимент): `useCases` берёт тексты ответов из `telegramMessages` (presentation).
 
 Диаграмма: [`03-component.puml`](./03-component.puml)
 
@@ -56,14 +57,14 @@
 1. Telegram присылает POST на `/telegram/webhook` (через ngrok).
 2. Middleware в `telegramRoutes` сверяет секрет из заголовка с `webhookSecret`.
 3. Обработчик маршрута достаёт `chatId` и текст, выделяет команду `/weather` и аргумент `Москва`, вызывает `useCases.showWeather(chatId, city)`.
-4. `useCases.showWeather` запрашивает погоду через `weatherApiClient`, собирает текст ответа и отправляет его через `telegramApiClient.sendMessage`.
+4. `useCases.showWeather` запрашивает погоду через `weatherApiClient`, берёт нужный текст из `telegramMessages` (`weather`, `weatherNotFound`, `weatherError`, `weatherNoCity`) и отправляет его через `telegramApiClient.sendMessage`.
 5. Маршрут возвращает Telegram `{ ok: true }`.
 
-| Команда | Сценарий `useCases` | Внешний сервис |
-| --- | --- | --- |
-| `/start` | `startBot` | — |
-| `/weather <город>` | `showWeather` | WeatherAPI.com |
-| `/convert <сумма> <валюта>` | `convertCurrency` | Frankfurter API |
-| любой другой текст | `echoMessage` | — |
+| Команда | Сценарий `useCases` | Тексты `telegramMessages` | Внешний сервис |
+| --- | --- | --- | --- |
+| `/start` | `startBot` | `start` | — |
+| `/weather <город>` | `showWeather` | `weather`, `weatherNoCity`, `weatherNotFound`, `weatherError` | WeatherAPI.com |
+| `/convert <сумма> <валюта>` | `convertCurrency` | `convert`, `convertBadFormat`, `convertNotFound`, `convertError` | Frankfurter API |
+| любой другой текст | `echoMessage` | `echo` | — |
 
-Ответы всех сценариев уходят пользователю через Telegram Bot API (`sendMessage`).
+Все тексты ответов собраны в `telegramMessages` (presentation); сценарии берут их оттуда и отправляют через Telegram Bot API (`sendMessage`).

@@ -1,40 +1,30 @@
 import { telegramApiClient } from '../adapters/telegramApiClient.mjs'
 import { weatherApiClient } from '../adapters/weatherApiClient.mjs'
 import { frankfurterApiClient } from '../adapters/frankfurterApiClient.mjs'
-import { parseAmount, isCurrencyCode, formatDate } from './helpers.mjs'
+// Эксперимент: тексты берём из presentation (нарушает правило зависимостей сверху вниз)
+import { telegramMessages } from '../presentation/telegramMessages.mjs'
+import { parseAmount, isCurrencyCode } from './helpers.mjs'
 
-// Сценарии сервера.
+// Сценарии бота.
 
 export const useCases = {
   // Отвечает в тот же чат повтором сообщения.
   async echoMessage(chatId, text) {
     console.log(text)
-    await telegramApiClient.sendMessage(chatId, `Ха-ха, я за тобой повторяю: ${text}`)
+    await telegramApiClient.sendMessage(chatId, telegramMessages.echo(text))
   },
 
   // Команда /start — приветствие и список возможностей.
   async startBot(chatId) {
     console.log('/start')
-    const text = [
-      'Привет! 👋 Вот что я умею:',
-      '',
-      '🌤 /weather <город> — погода в городе',
-      'Например: /weather Москва',
-      '',
-      '💱 /convert <сумма> <валюта> — перевод суммы в рубли',
-      'Например: /convert 100 USD',
-    ].join('\n')
-    await telegramApiClient.sendMessage(chatId, text)
+    await telegramApiClient.sendMessage(chatId, telegramMessages.start())
   },
 
   // Команда /weather <город> — текущая погода через WeatherAPI.
   async showWeather(chatId, city) {
     console.log('/weather', { city })
     if (!city) {
-      await telegramApiClient.sendMessage(
-        chatId,
-        'Не указан город. Формат: /weather <город>\nНапример: /weather Москва',
-      )
+      await telegramApiClient.sendMessage(chatId, telegramMessages.weatherNoCity())
       return
     }
 
@@ -43,25 +33,18 @@ export const useCases = {
       weather = await weatherApiClient.getCurrentWeather(city)
     } catch (error) {
       console.error(error.message)
-      await telegramApiClient.sendMessage(chatId, 'Не удалось получить погоду, попробуй позже 😔')
+      await telegramApiClient.sendMessage(chatId, telegramMessages.weatherError())
       return
     }
 
     if (!weather) {
-      await telegramApiClient.sendMessage(chatId, `Не нашёл город «${city}» 🤷`)
+      await telegramApiClient.sendMessage(chatId, telegramMessages.weatherNotFound(city))
       return
     }
 
     // Скорость ветра: км/ч → м/с
     const windMs = Math.round(weather.windKph / 3.6)
-    const text = [
-      `🌍 ${weather.city}, ${weather.country}`,
-      `🌡 ${weather.temperature}°C, ощущается как ${weather.feelsLike}°C`,
-      `☁️ ${weather.condition}`,
-      `💧 Влажность: ${weather.humidity}%`,
-      `💨 Ветер: ${windMs} м/с`,
-    ].join('\n')
-    await telegramApiClient.sendMessage(chatId, text)
+    await telegramApiClient.sendMessage(chatId, telegramMessages.weather({ ...weather, windMs }))
   },
 
   // Команда /convert <сумма> <валюта> — перевод суммы в рубли по курсу Frankfurter.
@@ -70,10 +53,7 @@ export const useCases = {
     const amount = parseAmount(amountText)
     const currency = currencyText.toUpperCase()
     if (amount === null || !isCurrencyCode(currency)) {
-      await telegramApiClient.sendMessage(
-        chatId,
-        'Неверный формат. Формат: /convert <сумма> <валюта>\nНапример: /convert 100 USD',
-      )
+      await telegramApiClient.sendMessage(chatId, telegramMessages.convertBadFormat())
       return
     }
 
@@ -82,22 +62,18 @@ export const useCases = {
       found = await frankfurterApiClient.getRate(currency, 'RUB')
     } catch (error) {
       console.error(error.message)
-      await telegramApiClient.sendMessage(chatId, 'Не удалось получить курс, попробуй позже 😔')
+      await telegramApiClient.sendMessage(chatId, telegramMessages.convertError())
       return
     }
 
     if (!found) {
-      await telegramApiClient.sendMessage(chatId, `Не знаю валюту ${currency} 🤷`)
+      await telegramApiClient.sendMessage(chatId, telegramMessages.convertNotFound(currency))
       return
     }
 
-    // Сумма в рублях: умножаем на курс, показываем до копеек
+    // Сумма в рублях по курсу
     const rub = amount * found.rate
-    const format = (value) => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 })
-    const text = [
-      `💱 ${format(amount)} ${currency} = ${format(rub)} RUB`,
-      `Курс: 1 ${currency} = ${format(found.rate)} RUB (на ${formatDate(found.date)})`,
-    ].join('\n')
+    const text = telegramMessages.convert({ amount, currency, rub, rate: found.rate, date: found.date })
     await telegramApiClient.sendMessage(chatId, text)
   },
 }

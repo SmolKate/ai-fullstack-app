@@ -16,10 +16,11 @@ Container_Boundary(app, "Bot application (Node.js, Hono)") {
   Boundary(presentation, "presentation") {
     Component(httpServer, "httpServer", "Object, Hono + @hono/node-server", "Mounts route groups, returns 404 for unknown paths, starts the server and sets the webhook")
     Component(telegramRoutes, "telegramRoutes", "Object, Hono", "Checks the webhook secret, parses the message text into a command and arguments, calls the matching scenario")
+    Component(telegramMessages, "telegramMessages", "Object", "All reply texts: start, echo, weather*, convert*")
   }
 
   Boundary(application, "application") {
-    Component(useCases, "useCases", "Object", "Scenarios: echoMessage, startBot, showWeather, convertCurrency. Builds the reply and sends it itself")
+    Component(useCases, "useCases", "Object", "Scenarios: echoMessage, startBot, showWeather, convertCurrency. Pick the reply text and send it")
   }
 
   Boundary(adapters, "adapters") {
@@ -34,6 +35,8 @@ Rel_D(tunnel, httpServer, "POST /telegram/webhook", "HTTP")
 Rel_D(httpServer, telegramRoutes, "Passes /telegram/* requests, reads webhookSecret")
 Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
 Rel_D(telegramRoutes, useCases, "startBot / showWeather / convertCurrency / echoMessage")
+' Эксперимент: связь снизу вверх, application → presentation
+Rel_U(useCases, telegramMessages, "Takes reply texts (upward dependency, experiment)")
 Rel_D(useCases, telegramApiClient, "sendMessage(chatId, text)")
 Rel_D(useCases, weatherApiClient, "getCurrentWeather(city)")
 Rel_D(useCases, frankfurterApiClient, "getRate(currency, RUB)")
