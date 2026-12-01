@@ -3,7 +3,7 @@
 
 LAYOUT_WITH_LEGEND()
 
-title Level 3. Component — Bot application (05-hono-server)
+title Level 3. Component — Bot application
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")

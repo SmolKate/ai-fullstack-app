@@ -1,4 +1,4 @@
-import { TELEGRAM_TOKEN } from '../../token.mjs'
+import { TELEGRAM_TOKEN } from '../../../token.mjs'
 
 // Клиент Telegram Bot API: только HTTP-запросы, без логики бота.
 
