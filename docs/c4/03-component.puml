@@ -5,9 +5,11 @@ LAYOUT_WITH_LEGEND()
 
 title Level 3. Component — Bot application
 
+' Конфиг с ключами и токенами — внешний блок, в репозиторий не попадает
+ContainerDb_Ext(config, "Configuration", ".env, token.mjs", "PORT, PUBLIC_URL, WEATHER_API_KEY (.env); TELEGRAM_TOKEN (token.mjs). Not in the repo, never logged")
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
-System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
 System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
 Container_Ext(tunnel, "ngrok tunnel", "ngrok", "Public HTTPS address")
 
 Container_Boundary(app, "Bot application (Node.js, Hono)") {
@@ -15,37 +17,55 @@ Container_Boundary(app, "Bot application (Node.js, Hono)") {
 
   Boundary(presentation, "presentation") {
     Component(httpServer, "httpServer", "Object, Hono + @hono/node-server", "Mounts route groups, returns 404 for unknown paths, starts the server and sets the webhook")
-    Component(telegramRoutes, "telegramRoutes", "Object, Hono", "Checks the webhook secret, parses the message text into a command and arguments, calls the matching scenario")
-    Component(telegramMessages, "telegramMessages", "Object", "All reply texts: start, echo, weather*, convert*")
+    Component(telegramRouter, "telegramRouter", "Object, Hono", "Checks the webhook secret, ignores updates without a new message, parses the command (any case, without @bot) and its arguments, imports telegramMessagePresenter and passes it into the matching scenario. Webhook secret is generated in memory on startup")
+    Component(telegramMessagePresenter, "telegramMessagePresenter", "Object", "All reply texts in Russian: start, commandList, convert*, weather*. Only builds text, sends nothing")
   }
 
+  ' Сценарии — методы объекта useCases, по одному на файл из docs/use-cases/user/.
+  ' presenter не импортируют: получают его параметром от telegramRouter, берут у него текст и отправляют ответ сами
   Boundary(application, "application") {
-    Component(useCases, "useCases", "Object", "Scenarios: echoMessage, startBot, showWeather, convertCurrency. Pick the reply text and send it")
+    Component(startBot, "startBotUseCase", "useCases method", "uc-start-bot: greeting with the user's name or without it")
+    Component(convertCurrency, "convertCurrencyUseCase", "useCases method", "uc-convert-currency: validates amount and codes, converts by the rate")
+    Component(showWeather, "showWeatherUseCase", "useCases method", "uc-show-weather: checks the city, shows the current weather")
+    Component(getCommandList, "getCommandListUseCase", "useCases method", "uc-get-command-list: replies to anything else with the command list")
   }
 
   Boundary(adapters, "adapters") {
     Component(telegramApiClient, "telegramApiClient", "Object, fetch", "setWebhook, sendMessage")
+    Component(frankfurterApiClient, "frankfurterApiClient", "Object, fetch", "getRate(from, to)")
     Component(weatherApiClient, "weatherApiClient", "Object, fetch", "getCurrentWeather(city)")
-    Component(frankfurterApiClient, "frankfurterApiClient", "Object, fetch", "getRate(base, quote)")
   }
 }
 
 Rel_D(index, httpServer, "start()")
 Rel_D(tunnel, httpServer, "POST /telegram/webhook", "HTTP")
-Rel_D(httpServer, telegramRoutes, "Passes /telegram/* requests, reads webhookSecret")
+Rel_D(httpServer, telegramRouter, "Passes /telegram/* requests, reads webhookSecret")
 Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
-Rel_D(telegramRoutes, useCases, "startBot / showWeather / convertCurrency / echoMessage")
-' Эксперимент: связь снизу вверх, application → presentation
-Rel_U(useCases, telegramMessages, "Takes reply texts (upward dependency, experiment)")
-Rel_D(useCases, telegramApiClient, "sendMessage(chatId, text)")
-Rel_D(useCases, weatherApiClient, "getCurrentWeather(city)")
-Rel_D(useCases, frankfurterApiClient, "getRate(currency, RUB)")
+' telegramRouter импортирует presenter и передаёт его вниз, в сценарий, параметром
+Rel_R(telegramRouter, telegramMessagePresenter, "imports")
+Rel_D(telegramRouter, startBot, "/start + presenter")
+Rel_D(telegramRouter, convertCurrency, "/convert + presenter")
+Rel_D(telegramRouter, showWeather, "/weather + presenter")
+Rel_D(telegramRouter, getCommandList, "anything else + presenter")
+' Отправка ответа — в application
+Rel_D(startBot, telegramApiClient, "sendMessage")
+Rel_D(convertCurrency, telegramApiClient, "sendMessage")
+Rel_D(showWeather, telegramApiClient, "sendMessage")
+Rel_D(getCommandList, telegramApiClient, "sendMessage")
+Rel_D(convertCurrency, frankfurterApiClient, "getRate(from, to)")
+Rel_D(showWeather, weatherApiClient, "getCurrentWeather(city)")
 Rel_D(telegramApiClient, telegram, "POST /setWebhook, /sendMessage", "HTTPS, JSON")
+Rel_D(frankfurterApiClient, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
 Rel_D(weatherApiClient, weather, "GET /current.json", "HTTPS, JSON")
-Rel_D(frankfurterApiClient, frankfurter, "GET /rates", "HTTPS, JSON")
+' Кто какие настройки читает
+Rel(httpServer, config, "PORT, PUBLIC_URL", "process.env")
+Rel_D(telegramApiClient, config, "TELEGRAM_TOKEN", "import")
+Rel_D(weatherApiClient, config, "WEATHER_API_KEY", "process.env")
 
 ' Слои друг под другом: presentation → application → adapters
 Lay_D(index, presentation)
 Lay_D(presentation, application)
 Lay_D(application, adapters)
+' Конфиг — в ряду внешних API, первым слева
+Lay_R(config, telegram)
 @enduml

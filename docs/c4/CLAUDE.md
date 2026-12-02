@@ -8,6 +8,8 @@ Rules for agents and people who create or edit the diagrams in this folder.
 - Next to them is `README.md`: for each level, a short explanation, a link to the file and a "Что важно" section.
   If a diagram changes in meaning, the README is updated along with it.
 - Diagrams are written in [C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML).
+- Previous versions are kept in `archive/vN/` (the `.puml` files and `README.md` as they were). They are not edited.
+  Before a change in meaning, copy the current files into the next `archive/vN/`.
 
 ## `.puml` file structure
 
@@ -54,10 +56,14 @@ the configuration (`ContainerDb`). Each container states its technology: `"Node.
   **presentation → application → adapters** from top to bottom, as in the project's architecture rules.
 - `index.mjs` is a separate component inside the container, outside the layers.
 - A component is named the same as the object in code: `httpServer`, `telegramRoutes`, `useCases`, `telegramApiClient`.
+- Exception: the `application` layer is split into one component per user scenario file in `docs/use-cases/user/`
+  (`uc-start-bot` → `startBotUseCase`). Each is a `useCases` method: the title has the `UseCase` suffix,
+  the technology is `"useCases method"`, the description starts with the file name.
 - A component's technology says what kind of module it is: `"Object, Hono"`, `"Object, fetch"`, `"Entry point"`.
 - The description says what the module does, or lists its methods: `"setWebhook, sendMessage"`.
 - External systems are `System_Ext`, with the API address in the description: `"api.telegram.org"`.
   Containers from level 2 that live outside the application (ngrok) are `Container_Ext`.
+  The configuration (`.env`, `token.mjs`) is `ContainerDb_Ext`, with arrows from the components that read each value.
 - Pure helper functions (`helpers.mjs`) are not shown on the diagram, to keep it uncluttered.
 
 ## Relationships

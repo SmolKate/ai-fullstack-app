@@ -8,13 +8,13 @@ title Level 2. Container — Telegram bot
 Person(user, "User", "Messages the bot in Telegram")
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
-System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
 System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
 
 System_Boundary(bot, "Telegram bot") {
   Container(tunnel, "ngrok tunnel", "ngrok", "Gives the local server a public HTTPS address (PUBLIC_URL)")
-  Container(app, "Bot application", "Node.js, Hono, @hono/node-server", "HTTP server: receives telegram webhook and runs bot scenarios")
-  ContainerDb(config, "Configuration", ".env, token.mjs", "PORT, PUBLIC_URL, WEATHER_API_KEY; TELEGRAM_TOKEN is in token.mjs at the repo root")
+  Container(app, "Bot application", "Node.js, Hono, @hono/node-server", "HTTP server: receives telegram webhook, routes commands and runs bot scenarios")
+  ContainerDb(config, "Configuration", ".env, token.mjs", "PORT, PUBLIC_URL, WEATHER_API_KEY; TELEGRAM_TOKEN is in token.mjs at the repo root. Not in the repo")
 }
 
 Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
@@ -22,6 +22,6 @@ Rel(telegram, tunnel, "POST /telegram/webhook + X-Telegram-Bot-Api-Secret-Token"
 Rel(tunnel, app, "Forwards the request", "HTTP, localhost:3000")
 Rel(app, config, "Reads settings on startup", "process.env, import")
 Rel(app, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
-Rel(app, weather, "GET /current.json", "HTTPS, JSON")
-Rel(app, frankfurter, "GET /rates?base=…", "HTTPS, JSON")
+Rel(app, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel(app, weather, "GET /current.json?key&q&lang=ru", "HTTPS, JSON")
 @enduml
