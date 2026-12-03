@@ -5,22 +5,26 @@ export const frankfurterApiClient = {
   // Код ответа «неизвестная валюта»
   invalidCurrencyStatus: 422,
 
-  // Курс base → quote: сколько quote дают за 1 base.
-  // Валюта не найдена — null, другие ошибки — исключение.
-  async getRate(base, quote) {
-    const params = new URLSearchParams({ base })
-    const response = await fetch(`${this.apiUrl}/rates?${params}`)
+  // Курс from → to: сколько to дают за 1 from.
+  // Неизвестная валюта — { invalidCurrency: 'XXX' }, другие ошибки — исключение.
+  async getRate(from, to) {
+    const response = await fetch(`${this.apiUrl}/rate/${encodeURIComponent(from)}/${encodeURIComponent(to)}`)
 
     if (response.status === this.invalidCurrencyStatus) {
-      return null
+      // Ответ: { "message": "invalid currency: XXX" }
+      const result = await response.json()
+      return { invalidCurrency: result.message.replace('invalid currency:', '').trim() }
     }
     if (!response.ok) {
       throw new Error(`Frankfurter: HTTP ${response.status}`)
     }
 
-    // Ответ — массив курсов, ищем нужную валюту
-    const rates = await response.json()
-    const found = rates.find((item) => item.quote === quote)
-    return found ? { rate: found.rate, date: found.date } : null
+    // Ответ: { "date": "2026-11-10", "base": "USD", "quote": "EUR", "rate": 0.89318 }
+    const result = await response.json()
+    // Ответ не того формата — считаем ошибкой сервиса, иначе в ответе будет NaN или undefined
+    if (!Number.isFinite(result?.rate) || result.rate <= 0 || typeof result.date !== 'string') {
+      throw new Error('Frankfurter: неожиданный формат ответа')
+    }
+    return { rate: result.rate, date: result.date }
   },
 }

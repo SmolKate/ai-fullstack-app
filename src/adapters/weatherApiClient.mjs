@@ -13,21 +13,35 @@ export const weatherApiClient = {
     const response = await fetch(`${this.apiUrl}/current.json?${params}`)
     const result = await response.json()
 
-    if (result.error?.code === this.notFoundCode) {
+    if (result?.error?.code === this.notFoundCode) {
       return null
     }
-    if (result.error) {
+    if (result?.error) {
       throw new Error(`WeatherAPI: ${result.error.message}`)
     }
 
-    return {
-      city: result.location.name,
-      country: result.location.country,
-      temperature: result.current.temp_c,
-      feelsLike: result.current.feelslike_c,
-      condition: result.current.condition.text,
-      humidity: result.current.humidity,
-      windKph: result.current.wind_kph,
+    const weather = {
+      city: result?.location?.name,
+      country: result?.location?.country,
+      // Местное время в городе: "2026-11-11 14:30"
+      localtime: result?.location?.localtime,
+      condition: result?.current?.condition?.text,
+      temperature: result?.current?.temp_c,
+      feelsLike: result?.current?.feelslike_c,
+      humidity: result?.current?.humidity,
+      windKph: result?.current?.wind_kph,
     }
+    // Ответ не того формата — считаем ошибкой сервиса, иначе в ответе будет undefined
+    if (!this.isValidWeather(weather)) {
+      throw new Error('WeatherAPI: неожиданный формат ответа')
+    }
+    return weather
+  },
+
+  // Текстовые поля — строки, числовые — конечные числа
+  isValidWeather(weather) {
+    const texts = [weather.city, weather.country, weather.localtime, weather.condition]
+    const numbers = [weather.temperature, weather.feelsLike, weather.humidity, weather.windKph]
+    return texts.every((value) => typeof value === 'string') && numbers.every(Number.isFinite)
   },
 }

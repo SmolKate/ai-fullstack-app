@@ -56,7 +56,7 @@
 
 Из каких модулей состоит контейнер «Приложение бота». Модули сгруппированы по слоям чистой архитектуры;
 зависимости (импорты) направлены строго сверху вниз: **presentation → application → adapters**, без исключений.
-`telegramMessagePresenter` импортирует только `telegramRouter` и передаёт его вниз, в сценарий, параметром. Сценарии `useCases` его не импортируют.
+`telegramRouter` импортирует `telegramMessagePresenter` (больше его никто не импортирует) и передаёт его вниз, в сценарий, параметром. Сценарии (`xxxUseCase`) presenter не импортируют.
 Сценарий берёт у него текст ответа и сам отправляет его через `telegramApiClient` — отправка остаётся в application.
 
 Диаграмма: [`03-component.puml`](./03-component.puml)
@@ -66,16 +66,16 @@
 1. Telegram присылает POST на `/telegram/webhook` (через ngrok).
 2. Middleware в `telegramRouter` сверяет секрет из заголовка с `webhookSecret`.
 3. Обработчик маршрута пропускает обновления без нового сообщения (например, отредактированное) — без ответа пользователю.
-4. Из первого слова выделяется команда: регистр не важен, суффикс `@имя_бота` отбрасывается. Город — весь текст после команды (`Нижний Новгород`). Вызывается `useCases.showWeather(chatId, city, telegramMessagePresenter)`.
-5. `useCases.showWeather` проверяет город, запрашивает погоду через `weatherApiClient`, берёт нужный текст у переданного presenter (`weather`, `weatherNoCity`, `weatherNotFound`, `weatherError`) и отправляет его через `telegramApiClient.sendMessage`.
+4. Из первого слова выделяется команда: регистр не важен, суффикс `@имя_бота` отбрасывается. Город — весь текст после команды (`Нижний Новгород`). Вызывается `showWeatherUseCase.execute({ chatId, city, messagePresenter: telegramMessagePresenter })`.
+5. `showWeatherUseCase.execute` проверяет город, запрашивает погоду через `weatherApiClient`, берёт нужный текст у переданного messagePresenter (`weather`, `weatherNoCity`, `weatherNotFound`, `weatherError`) и отправляет его через `telegramApiClient.sendMessage`.
 6. Маршрут всегда возвращает Telegram `{ ok: true }`, чтобы сообщение не пришло повторно.
 
-| Команда | Сценарий `useCases` | Тексты `telegramMessagePresenter` | Внешний сервис | Пользовательский сценарий |
+| Команда | Сценарий | Тексты `telegramMessagePresenter` | Внешний сервис | Пользовательский сценарий |
 | --- | --- | --- | --- | --- |
-| `/start` | `startBot(chatId, firstName, presenter)` | `start(firstName)` — с именем или без | — | `uc-start-bot` |
-| `/convert <сумма> <из> <в>` | `convertCurrency(chatId, amount, from, to, presenter)` | `convert`, `convertBadFormat`, `convertNotFound`, `convertError` | Frankfurter API | `uc-convert-currency` |
-| `/weather <город>` | `showWeather(chatId, city, presenter)` | `weather`, `weatherNoCity`, `weatherNotFound`, `weatherError` | WeatherAPI.com | `uc-show-weather` |
-| всё остальное: текст, `/foo`, стикер, фото | `getCommandList(chatId, presenter)` | `commandList` — только `/convert` и `/weather`, без `/start` | — | `uc-get-command-list` |
+| `/start` | `startBotUseCase.execute({ chatId, firstName, messagePresenter })` | `start(firstName)` — с именем или без | — | `uc-start-bot` |
+| `/convert <сумма> <из> <в>` | `convertCurrencyUseCase.execute({ chatId, amount, from, to, messagePresenter })` | `convert`, `convertBadFormat`, `convertNotFound`, `convertError` | Frankfurter API | `uc-convert-currency` |
+| `/weather <город>` | `showWeatherUseCase.execute({ chatId, city, messagePresenter })` | `weather`, `weatherNoCity`, `weatherNotFound`, `weatherError` | WeatherAPI.com | `uc-show-weather` |
+| всё остальное: текст, `/foo`, стикер, фото | `getCommandListUseCase.execute({ chatId, messagePresenter })` | `commandList` — только `/convert` и `/weather`, без `/start` | — | `uc-get-command-list` |
 
 Все тексты ответов (на русском) собраны в `telegramMessagePresenter` (presentation), он только строит текст. Отправляют ответ сценарии через Telegram Bot API (`sendMessage`).
 
@@ -85,10 +85,10 @@
 
 **Что изменилось относительно [`archive/v1`](./archive/v1/README.md):**
 
-- `echoMessage` / `echo` удалены, вместо них — `getCommandList` / `commandList`.
-- Слой application разбит на блоки по пользовательским сценариям (`docs/use-cases/user/uc-*.puml`): один блок — один метод `useCases`. В коде это по-прежнему один объект `useCases`.
+- `echoMessage` / `echo` удалены, вместо них — `getCommandListUseCase` / `commandList`.
+- Слой application разбит на блоки по пользовательским сценариям (`docs/use-cases/user/uc-*.puml`): один блок — один файл `src/application/xxxUseCase.mjs` с объектом `xxxUseCase` и методом `execute`. Объект `useCases` удалён.
 - `/convert` принимает две валюты; `frankfurterApiClient.getRate(from, to)` ходит в `GET /rate/{from}/{to}` вместо `GET /rates?base=…`.
 - `/start` обращается по имени из профиля Telegram.
 - Убран импорт снизу вверх `useCases → telegramMessages`: `telegramRouter` передаёт `telegramMessagePresenter` в сценарий параметром, сценарий сам отправляет ответ.
-- Переименования: `telegramRoutes` → `telegramRouter`, `telegramMessages` → `telegramMessagePresenter`. В коде пока старые имена (`telegramRoutes.mjs`, `telegramMessages.mjs`).
-- Код в `src/` пока соответствует архивной версии и будет приведён к этим диаграммам.
+- Переименования: `telegramRoutes` → `telegramRouter`, `telegramMessages` → `telegramMessagePresenter` (файлы `telegramRouter.mjs`, `telegramMessagePresenter.mjs`).
+- Код в `src/` соответствует этим диаграммам.

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { telegramApiClient } from '../adapters/telegramApiClient.mjs'
-import { telegramRoutes } from './telegramRoutes.mjs'
+import { telegramRouter } from './telegramRouter.mjs'
 
 // HTTP-сервер на Hono: собирает группы маршрутов и запускается.
 
@@ -15,7 +15,7 @@ export const httpServer = {
 
   // Собирает приложение из групп маршрутов: каждая группа — свой Hono со своим префиксом.
   setupRoutes() {
-    this.app.route('/telegram', telegramRoutes.app)
+    this.app.route('/telegram', telegramRouter.app)
 
     // Неизвестный путь
     this.app.notFound((c) => c.json({ error: 'Not found' }, 404))
@@ -31,7 +31,7 @@ export const httpServer = {
         return
       }
       const webhookUrl = `${this.publicUrl}${this.webhookPath}`
-      telegramApiClient.setWebhook(webhookUrl, telegramRoutes.webhookSecret)
+      telegramApiClient.setWebhook(webhookUrl, telegramRouter.webhookSecret)
     })
   },
 }

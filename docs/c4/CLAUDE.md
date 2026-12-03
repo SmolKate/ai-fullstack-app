@@ -55,10 +55,10 @@ the configuration (`ContainerDb`). Each container states its technology: `"Node.
 - Layers are nested `Boundary(presentation | application | adapters, ...)`, ordered
   **presentation → application → adapters** from top to bottom, as in the project's architecture rules.
 - `index.mjs` is a separate component inside the container, outside the layers.
-- A component is named the same as the object in code: `httpServer`, `telegramRoutes`, `useCases`, `telegramApiClient`.
-- Exception: the `application` layer is split into one component per user scenario file in `docs/use-cases/user/`
-  (`uc-start-bot` → `startBotUseCase`). Each is a `useCases` method: the title has the `UseCase` suffix,
-  the technology is `"useCases method"`, the description starts with the file name.
+- A component is named the same as the object in code: `httpServer`, `telegramRouter`, `startBotUseCase`, `telegramApiClient`.
+- The `application` layer has one component per user scenario file in `docs/use-cases/user/`
+  (`uc-start-bot` → `startBotUseCase`), as in the code: each is a separate object with the `execute` method.
+  The technology is `"Object, execute()"`, the description starts with the file name.
 - A component's technology says what kind of module it is: `"Object, Hono"`, `"Object, fetch"`, `"Entry point"`.
 - The description says what the module does, or lists its methods: `"setWebhook, sendMessage"`.
 - External systems are `System_Ext`, with the API address in the description: `"api.telegram.org"`.
@@ -70,7 +70,7 @@ the configuration (`ContainerDb`). Each container states its technology: `"Node.
 
 - **Relationships must match the code.** Before drawing an arrow, check in the code who actually calls whom.
   Example: ngrok forwards the request to the port of the Node server started by `httpServer`, and only `httpServer.app`
-  passes `/telegram/*` on to `telegramRoutes.app`. So the arrow goes `tunnel → httpServer`, not `tunnel → telegramRoutes`.
+  passes `/telegram/*` on to `telegramRouter.app`. So the arrow goes `tunnel → httpServer`, not `tunnel → telegramRouter`.
 - An arrow points from the caller to the callee.
 - The label says what is passed or called: a method name (`sendMessage(chatId, text)`), an HTTP request
   (`GET /current.json`) or a short phrase. Keep labels short.

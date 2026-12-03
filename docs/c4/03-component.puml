@@ -21,13 +21,13 @@ Container_Boundary(app, "Bot application (Node.js, Hono)") {
     Component(telegramMessagePresenter, "telegramMessagePresenter", "Object", "All reply texts in Russian: start, commandList, convert*, weather*. Only builds text, sends nothing")
   }
 
-  ' Сценарии — методы объекта useCases, по одному на файл из docs/use-cases/user/.
-  ' presenter не импортируют: получают его параметром от telegramRouter, берут у него текст и отправляют ответ сами
+  ' Сценарии — отдельные объекты xxxUseCase с методом execute, по одному на файл из docs/use-cases/user/.
+  ' messagePresenter не импортируют: получают его параметром от telegramRouter, берут у него текст и отправляют ответ сами
   Boundary(application, "application") {
-    Component(startBot, "startBotUseCase", "useCases method", "uc-start-bot: greeting with the user's name or without it")
-    Component(convertCurrency, "convertCurrencyUseCase", "useCases method", "uc-convert-currency: validates amount and codes, converts by the rate")
-    Component(showWeather, "showWeatherUseCase", "useCases method", "uc-show-weather: checks the city, shows the current weather")
-    Component(getCommandList, "getCommandListUseCase", "useCases method", "uc-get-command-list: replies to anything else with the command list")
+    Component(startBot, "startBotUseCase", "Object, execute()", "uc-start-bot: greeting with the user's name or without it")
+    Component(convertCurrency, "convertCurrencyUseCase", "Object, execute()", "uc-convert-currency: validates amount and codes, converts by the rate")
+    Component(showWeather, "showWeatherUseCase", "Object, execute()", "uc-show-weather: checks the city, shows the current weather")
+    Component(getCommandList, "getCommandListUseCase", "Object, execute()", "uc-get-command-list: replies to anything else with the command list")
   }
 
   Boundary(adapters, "adapters") {
@@ -41,12 +41,12 @@ Rel_D(index, httpServer, "start()")
 Rel_D(tunnel, httpServer, "POST /telegram/webhook", "HTTP")
 Rel_D(httpServer, telegramRouter, "Passes /telegram/* requests, reads webhookSecret")
 Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
-' telegramRouter импортирует presenter и передаёт его вниз, в сценарий, параметром
+' telegramRouter импортирует telegramMessagePresenter и передаёт его вниз, в сценарий, параметром
 Rel_R(telegramRouter, telegramMessagePresenter, "imports")
-Rel_D(telegramRouter, startBot, "/start + presenter")
-Rel_D(telegramRouter, convertCurrency, "/convert + presenter")
-Rel_D(telegramRouter, showWeather, "/weather + presenter")
-Rel_D(telegramRouter, getCommandList, "anything else + presenter")
+Rel_D(telegramRouter, startBot, "/start + messagePresenter")
+Rel_D(telegramRouter, convertCurrency, "/convert + messagePresenter")
+Rel_D(telegramRouter, showWeather, "/weather + messagePresenter")
+Rel_D(telegramRouter, getCommandList, "anything else + messagePresenter")
 ' Отправка ответа — в application
 Rel_D(startBot, telegramApiClient, "sendMessage")
 Rel_D(convertCurrency, telegramApiClient, "sendMessage")
