@@ -1,13 +1,15 @@
 import { telegramApiClient } from '../adapters/telegramApiClient.mjs'
 import { weatherApiClient } from '../adapters/weatherApiClient.mjs'
+// Исключение из правила слоёв: тексты ответов берём прямо из presentation
+import { showWeatherPresenter } from '../presentation/showWeatherPresenter.mjs'
 
 // Сценарий uc-show-weather: /weather <город> — текущая погода через WeatherAPI.
 
 export const showWeatherUseCase = {
-  async execute({ chatId, city, messagePresenter }) {
+  async execute({ chatId, city }) {
     console.log('/weather', { city })
     if (!city) {
-      await telegramApiClient.sendMessage(chatId, messagePresenter.weatherNoCity())
+      await telegramApiClient.sendMessage(chatId, showWeatherPresenter.noCity())
       return
     }
 
@@ -16,15 +18,15 @@ export const showWeatherUseCase = {
       weather = await weatherApiClient.getCurrentWeather(city)
     } catch (error) {
       console.error(error.message)
-      await telegramApiClient.sendMessage(chatId, messagePresenter.weatherError())
+      await telegramApiClient.sendMessage(chatId, showWeatherPresenter.serviceError())
       return
     }
 
     if (!weather) {
-      await telegramApiClient.sendMessage(chatId, messagePresenter.weatherNotFound(city))
+      await telegramApiClient.sendMessage(chatId, showWeatherPresenter.notFound(city))
       return
     }
 
-    await telegramApiClient.sendMessage(chatId, messagePresenter.weather(weather))
+    await telegramApiClient.sendMessage(chatId, showWeatherPresenter.weather(weather))
   },
 }

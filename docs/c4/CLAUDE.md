@@ -5,6 +5,13 @@ Rules for agents and people who create or edit the diagrams in this folder.
 ## Files
 
 - Each C4 level is a separate numbered file: `01-context.puml`, `02-container.puml`, `03-component.puml`.
+- If there are many scenarios and the level 3 diagram gets heavy, it may be split into files
+  `03-component-<scenario file name>.puml`, one per file in `docs/use-cases/user/`
+  (`uc-show-weather.puml` → `03-component-uc-show-weather.puml`). The single `03-component.puml` is then removed.
+  Each such diagram shows the shared part (ngrok, `index.mjs`, `httpServer`, `telegramRouter`, `telegramApiClient`,
+  configuration, Telegram) plus only this scenario's modules: its use case, its presenter and the external adapters it uses.
+  Configuration arrows come only from the modules on that diagram. The README links every file in a table
+  "scenario → diagram".
 - Next to them is `README.md`: for each level, a short explanation, a link to the file and a "Что важно" section.
   If a diagram changes in meaning, the README is updated along with it.
 - Diagrams are written in [C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML).

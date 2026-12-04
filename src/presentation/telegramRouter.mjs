@@ -3,7 +3,6 @@ import { startBotUseCase } from '../application/startBotUseCase.mjs'
 import { getCommandListUseCase } from '../application/getCommandListUseCase.mjs'
 import { convertCurrencyUseCase } from '../application/convertCurrencyUseCase.mjs'
 import { showWeatherUseCase } from '../application/showWeatherUseCase.mjs'
-import { telegramMessagePresenter } from './telegramMessagePresenter.mjs'
 
 // Маршруты /telegram/*: сюда Telegram присылает обновления.
 
@@ -39,7 +38,6 @@ export const telegramRouter = {
   // Выделяет команду и аргументы и вызывает нужный сценарий
   async handleMessage(message) {
     const chatId = message.chat.id
-    const messagePresenter = telegramMessagePresenter
     // Стикер, фото — текста нет, отвечаем списком команд
     const text = message.text ?? ''
 
@@ -49,16 +47,16 @@ export const telegramRouter = {
     const command = firstWord.split('@')[0].toLowerCase()
 
     if (command === '/start') {
-      await startBotUseCase.execute({ chatId, firstName: message.from?.first_name, messagePresenter })
+      await startBotUseCase.execute({ chatId, firstName: message.from?.first_name })
     } else if (command === '/convert') {
       // Лишние слова попадут в «в валюту» и не пройдут проверку формата
       const [amount = '', from = '', ...to] = args
-      await convertCurrencyUseCase.execute({ chatId, amount, from, to: to.join(' '), messagePresenter })
+      await convertCurrencyUseCase.execute({ chatId, amount, from, to: to.join(' ') })
     } else if (command === '/weather') {
       // Город может быть из нескольких слов: "Нижний Новгород"
-      await showWeatherUseCase.execute({ chatId, city: args.join(' '), messagePresenter })
+      await showWeatherUseCase.execute({ chatId, city: args.join(' ') })
     } else {
-      await getCommandListUseCase.execute({ chatId, messagePresenter })
+      await getCommandListUseCase.execute({ chatId })
     }
   },
 }
