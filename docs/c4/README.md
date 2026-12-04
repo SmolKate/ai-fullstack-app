@@ -17,7 +17,7 @@
 
 Диаграммы описывают целевое состояние по спецификациям [`01-currency-exchange.md`](../specs/01-currency-exchange.md)
 и [`02-weather.md`](../specs/02-weather.md) и пользовательским сценариям из [`docs/use-cases/user/`](../use-cases/user/).
-Предыдущая версия (эхо-бот, конвертация только в рубли) — в [`archive/v1/`](./archive/v1/README.md).
+Предыдущие версии — в [`archive/`](./archive/): `v1` — эхо-бот, конвертация только в рубли; `v2` — один общий presenter; `v3` — токен в `token.mjs`, настройки из `process.env`.
 
 ---
 
@@ -48,7 +48,7 @@
 - При старте приложение само вызывает `setWebhook` с адресом `PUBLIC_URL + /telegram/webhook` и случайным секретом.
 - Секрет приходит в заголовке `X-Telegram-Bot-Api-Secret-Token` каждого вебхука: запросы без него получают `404`.
 - Курс запрашивается сразу для пары валют: `GET /v2/rate/{из}/{в}`.
-- Погода запрашивается с `lang=ru`, ключ `WEATHER_API_KEY` берётся из `.env` и не попадает ни в репозиторий, ни в логи.
+- Погода запрашивается с `lang=ru`, ключ `WEATHER_API_KEY` лежит в `.env`, читается через `src/config.mjs` и не попадает ни в репозиторий, ни в логи.
 
 ---
 
@@ -89,14 +89,16 @@
 
 Все тексты ответов (на русском) лежат в presenter'ах (presentation), по одному на сценарий; они только строят текст. Отправляют ответ сценарии через Telegram Bot API (`sendMessage`).
 
-**Конфигурация** — внешний блок (`.env` и `token.mjs`, оба в `.gitignore`). Каждый модуль читает только своё:
-`httpServer` — `PORT`, `PUBLIC_URL`; `telegramApiClient` — `TELEGRAM_TOKEN`; `weatherApiClient` — `WEATHER_API_KEY`.
+**Конфигурация** — внешний блок. Секреты и значения окружения лежат в `.env` (в `.gitignore`, в логи не пишутся).
+[`../../src/config.mjs`](../../src/config.mjs) секретов не содержит: читает `process.env` и экспортирует один объект `config` с группами по сервисам, включая адреса внешних API.
+Модули импортируют `config` и берут только свою группу:
+`httpServer` — `config.server` (`port`, `publicUrl`); `telegramApiClient` — `config.telegram` (`apiUrl`, `token`);
+`weatherApiClient` — `config.weather` (`apiUrl`, `apiKey`); `frankfurterApiClient` — `config.frankfurter` (`apiUrl`).
 Секрет вебхука в конфиге не хранится: `telegramRouter` генерирует его заново при каждом запуске.
 
-**Что изменилось относительно [`archive/v2`](./archive/v2/README.md):**
+**Что изменилось относительно [`archive/v3`](./archive/v3/README.md):**
 
-- `telegramMessagePresenter` разбит по пользовательским сценариям: `startBotPresenter`, `getCommandListPresenter`, `convertCurrencyPresenter`, `showWeatherPresenter` (файлы `src/presentation/xxxPresenter.mjs`).
-- Методы без префикса команды: `weatherNotFound` → `showWeatherPresenter.notFound`, `convertError` → `convertCurrencyPresenter.serviceError`, `start` → `startBotPresenter.greeting` и т. д.
-- `messagePresenter` больше не передаётся параметром: `telegramRouter` presenter'ы не импортирует, каждый сценарий импортирует свой presenter сам (осознанное исключение из правила слоёв).
-- Диаграмма уровня 3 разбита по пользовательским сценариям: вместо `03-component.puml` — четыре файла `03-component-uc-*.puml`.
+- Все секреты (`TELEGRAM_TOKEN`, `WEATHER_API_KEY`) перенесены в `.env`; `token.mjs` из корня переименован в `src/config.mjs` и стал единой точкой настроек без секретов.
+- Модули больше не читают `process.env` напрямую: стрелки к конфигурации — `import` из `src/config.mjs`.
+- Все настройки собраны в один объект `config` с группами `server`, `telegram`, `weather`, `frankfurter`; адреса внешних API вынесены из адаптеров туда же; на диаграмме `uc-convert-currency` добавлена стрелка `frankfurterApiClient → config`.
 - Код в `src/` соответствует этим диаграммам.

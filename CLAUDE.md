@@ -6,8 +6,9 @@ A learning Telegram bot on Node.js (ES modules, `.mjs`).
 
 - The current bot lives at the repo root, all code in `src/`. The root holds only project files: `package.json`, `.env`, `.env.example`, `docs/`, `CLAUDE.md`.
 - Earlier learning steps (`01-simplest-bot` … `04-http-echo-server`) are in `archive/`. They are not modified; new work goes into `src/`.
-- The token lives in `token.mjs` at the repo root (`export const TELEGRAM_TOKEN = ...`). It is in `.gitignore`: never commit it or print it to logs.
-- Other settings (`PORT`, `PUBLIC_URL`, `WEATHER_API_KEY`) are in `.env` at the root, also in `.gitignore`. Keys without values are listed in `.env.example`.
+- Project-wide searches, checks and edits skip the archive folders `archive/` and `docs/c4/archive/`: don't search them, don't report on them, don't change them. Open an archive file only when it is named explicitly.
+- All secrets and settings (`TELEGRAM_TOKEN`, `WEATHER_API_KEY`, `PORT`, `PUBLIC_URL`) are in `.env` at the root. It is in `.gitignore`: never commit it or print secrets to logs. Keys without values are listed in `.env.example`.
+- `src/config.mjs` holds no secrets: it reads `process.env` and exports one object `config`, grouped by service: `config.server` (`port`, `publicUrl`), `config.telegram` (`apiUrl`, `token`), `config.weather` (`apiUrl`, `apiKey`), `config.frankfurter` (`apiUrl`). External API base URLs live there too. Code imports all settings only through `import { config } from '../config.mjs'`, never from `process.env` directly and never hardcoded in modules. A new setting goes into the group of its service (or a new group). Required `.env` values are read through `requireEnv('NAME')`. On import `config.mjs` throws an error listing the names of all empty variables (names only, never values), so the bot does not start with an incomplete config. A new required `.env` setting is read with `requireEnv` too.
 - Run the bot with `npm start` from the repo root (`node --env-file-if-exists=.env src/index.mjs`). An archived step runs with `node archive/NN-name/index.mjs`.
 
 ## Architecture
@@ -40,7 +41,7 @@ src/
 - An upper layer may import **any** lower layer directly, not only the adjacent one. For example, presentation imports both use cases and `telegramApiClient`.
 - A lower layer **never** imports an upper one. Adapters import nothing from application or presentation.
 - **The one exception: presenters.** Each use case imports its own presenter directly from presentation: `showWeatherUseCase` imports `showWeatherPresenter`. Reply texts belong to presentation, but deciding which reply to send, where and when is business logic tied to Telegram, so it stays in application. A use case imports only its own presenter and nothing else from presentation (not routers, not `httpServer`, not other presenters). Presenters import nothing from application or adapters.
-- Dependencies are **not passed** through parameters down the chain. Each module imports what it needs itself. The same goes for config: `telegramApiClient` imports `TELEGRAM_TOKEN` itself, and use cases import their presenters themselves.
+- Dependencies are **not passed** through parameters down the chain. Each module imports what it needs itself. The same goes for config: `telegramApiClient` imports `config` itself and reads `config.telegram.token`, and use cases import their presenters themselves.
 
 ### Rule 3. Layer responsibilities
 

@@ -1,9 +1,9 @@
-import { TELEGRAM_TOKEN } from '../../token.mjs'
+import { config } from '../config.mjs'
 
 // Клиент Telegram Bot API: только HTTP-запросы, без логики бота.
 
 export const telegramApiClient = {
-  apiUrl: `https://api.telegram.org/bot${TELEGRAM_TOKEN}`,
+  apiUrl: `${config.telegram.apiUrl}/bot${config.telegram.token}`,
 
   // Регистрирует адрес, на который Telegram будет присылать обновления,
   // и секрет, который Telegram пришлёт в заголовке каждого запроса.

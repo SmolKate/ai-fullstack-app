@@ -1,7 +1,9 @@
+import { config } from '../config.mjs'
+
 // Клиент Frankfurter: курсы валют, только HTTP-запросы, без логики бота.
 
 export const frankfurterApiClient = {
-  apiUrl: 'https://api.frankfurter.dev/v2',
+  apiUrl: config.frankfurter.apiUrl,
   // Код ответа «неизвестная валюта»
   invalidCurrencyStatus: 422,
 

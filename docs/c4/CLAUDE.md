@@ -70,7 +70,7 @@ the configuration (`ContainerDb`). Each container states its technology: `"Node.
 - The description says what the module does, or lists its methods: `"setWebhook, sendMessage"`.
 - External systems are `System_Ext`, with the API address in the description: `"api.telegram.org"`.
   Containers from level 2 that live outside the application (ngrok) are `Container_Ext`.
-  The configuration (`.env`, `token.mjs`) is `ContainerDb_Ext`, with arrows from the components that read each value.
+  The configuration (`.env`, `../../src/config.mjs`) is `ContainerDb_Ext`, with arrows from the components that read each value.
 - Pure helper functions (`helpers.mjs`) are not shown on the diagram, to keep it uncluttered.
 
 ## Relationships

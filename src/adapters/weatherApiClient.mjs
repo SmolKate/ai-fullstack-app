@@ -1,9 +1,11 @@
+import { config } from '../config.mjs'
+
 // Клиент WeatherAPI.com: только HTTP-запросы, без логики бота.
 
 export const weatherApiClient = {
-  apiUrl: 'https://api.weatherapi.com/v1',
-  // Ключ из переменных окружения (файл .env); в лог не пишем
-  apiKey: process.env.WEATHER_API_KEY,
+  apiUrl: config.weather.apiUrl,
+  // Ключ из config.mjs (значение в .env); в лог не пишем
+  apiKey: config.weather.apiKey,
   // Код ошибки WeatherAPI «город не найден»
   notFoundCode: 1006,
 

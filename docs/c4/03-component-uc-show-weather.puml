@@ -6,8 +6,8 @@ LAYOUT_WITH_LEGEND()
 title Level 3. Component — uc-show-weather
 
 ' Общая часть всех сценариев: конфиг, Telegram, ngrok, запуск и приём вебхука.
-' Конфиг с ключами и токенами — внешний блок, в репозиторий не попадает
-ContainerDb_Ext(config, "Configuration", ".env, token.mjs", "PORT, PUBLIC_URL, WEATHER_API_KEY (.env); TELEGRAM_TOKEN (token.mjs). Not in the repo, never logged")
+' Конфиг — внешний блок: секреты в .env (не в репозитории), все настройки модули импортируют из src/config.mjs
+ContainerDb_Ext(config, "Configuration", ".env, src/config.mjs", "Secrets and env values in .env (not in the repo, never logged). src/config.mjs reads them and exports one config object, incl. API URLs")
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
 Container_Ext(tunnel, "ngrok tunnel", "ngrok", "Public HTTPS address")
@@ -47,9 +47,9 @@ Rel_D(useCase, weatherApiClient, "getCurrentWeather(city)")
 Rel_D(weatherApiClient, weather, "GET /current.json", "HTTPS, JSON")
 Rel_D(telegramApiClient, telegram, "POST /setWebhook, /sendMessage", "HTTPS, JSON")
 ' Кто какие настройки читает
-Rel(httpServer, config, "PORT, PUBLIC_URL", "process.env")
-Rel_D(telegramApiClient, config, "TELEGRAM_TOKEN", "import")
-Rel_D(weatherApiClient, config, "WEATHER_API_KEY", "process.env")
+Rel(httpServer, config, "config.server", "import")
+Rel_D(telegramApiClient, config, "config.telegram", "import")
+Rel_D(weatherApiClient, config, "config.weather", "import")
 
 ' Слои друг под другом: presentation → application → adapters
 Lay_D(index, presentation)
