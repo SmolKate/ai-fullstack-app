@@ -8,10 +8,11 @@ Rules for agents and people who create or edit the diagrams in this folder.
 - If there are many scenarios and the level 3 diagram gets heavy, it may be split into files
   `03-component-<scenario file name>.puml`, one per file in `docs/use-cases/user/`
   (`uc-show-weather.puml` → `03-component-uc-show-weather.puml`). The single `03-component.puml` is then removed.
-  Each such diagram shows the shared part (ngrok, `index.mjs`, `httpServer`, `telegramRouter`, `telegramApiClient`,
-  configuration, Telegram) plus only this scenario's modules: its use case, its presenter and the external adapters it uses.
-  Configuration arrows come only from the modules on that diagram. The README links every file in a table
-  "scenario → diagram".
+  Each such diagram shows the shared part (`index.mjs`, `httpServer`, `telegramRouter`, `telegramApiClient`, Telegram)
+  plus only this scenario's modules: its use case, its presenter and the external adapters it uses.
+  The README links every file in a table "scenario → diagram".
+- Deployment diagrams are a supplementary view, not a C4 level, but their files go after the levels with the `04-` prefix:
+  one per environment, `04-deployment-<environment>.puml` (`04-deployment-local.puml`, `04-deployment-production.puml`).
 - Next to them is `README.md`: for each level, a short explanation, a link to the file and a "Что важно" section.
   If a diagram changes in meaning, the README is updated along with it.
 - Diagrams are written in [C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML).
@@ -37,8 +38,9 @@ title Level N. <Level> — <what is shown>
 @enduml
 ```
 
-- The library `!include` matches the level: `C4_Context`, `C4_Container`, `C4_Component`.
-- Always include `LAYOUT_WITH_LEGEND()` and a `title` of the form `Level N. <Level> — <what is shown>`.
+- The library `!include` matches the level: `C4_Context`, `C4_Container`, `C4_Component`, `C4_Deployment`.
+- Always include `LAYOUT_WITH_LEGEND()` and a `title` of the form `Level N. <Level> — <what is shown>`
+  (deployment: `Deployment — <what is shown> (<environment>)`).
 - Indent 2 spaces inside boundaries.
 - **A boundary's closing `}` always goes on its own line.** If it ends up at the end of an element's line
   (`Component(...)  }`), PlantUML can't tell where the boundary ends and fails with an error
@@ -54,8 +56,9 @@ title Level N. <Level> — <what is shown>
 **Level 1. Context** — the bot as a single system (`System`), the user (`Person`) and external services (`System_Ext`).
 No technical details inside the bot.
 
-**Level 2. Container** — the runnable parts inside a `System_Boundary`: the ngrok tunnel, the Node.js application,
-the configuration (`ContainerDb`). Each container states its technology: `"Node.js, Hono, @hono/node-server"`.
+**Level 2. Container** — the runnable parts inside a `System_Boundary`, **as in production** (Render).
+Now it is one container, the Node.js application. Each container states its technology: `"Node.js 26, Hono, @hono/node-server"`.
+The ngrok tunnel is a local development tool: it is shown only on `04-deployment-local.puml`.
 
 **Level 3. Component** — the application's modules inside a `Container_Boundary`:
 
@@ -69,15 +72,29 @@ the configuration (`ContainerDb`). Each container states its technology: `"Node.
 - A component's technology says what kind of module it is: `"Object, Hono"`, `"Object, fetch"`, `"Entry point"`.
 - The description says what the module does, or lists its methods: `"setWebhook, sendMessage"`.
 - External systems are `System_Ext`, with the API address in the description: `"api.telegram.org"`.
-  Containers from level 2 that live outside the application (ngrok) are `Container_Ext`.
-  The configuration (`.env`, `../../src/config.mjs`) is `ContainerDb_Ext`, with arrows from the components that read each value.
+  The webhook arrow goes straight `telegram → httpServer`: the proxy in front of the app (Render, ngrok)
+  belongs to the deployment diagrams.
 - Pure helper functions (`helpers.mjs`) are not shown on the diagram, to keep it uncluttered.
+
+**Environment variables and `src/config.mjs` are not shown on any diagram**: not as a container, not as a component,
+and with no arrows to them. They are the application's settings, not a separate runnable part or module.
+
+**Deployment** (supplementary, `C4_Deployment`) — where the containers from level 2 run in one environment:
+
+- Title: `Deployment — Telegram bot (<environment>)`, no level number.
+- One `Deployment_Node` per host (`Render`, `Developer machine`), with no nested nodes for the runtime or the service:
+  the Node.js version goes into the container's technology, plan and commands into the node's description.
+  The application is a `Container` directly inside that node.
+- The platform's internal proxy (Render) is not shown: Telegram → application directly.
+  ngrok is shown on the local diagram (cloud and agent as `Deployment_Node`s): it is a separate tool we run ourselves.
+- Third-party APIs are `System_Ext` outside all nodes.
+- No Git repository, no CI/CD, no environment variables.
 
 ## Relationships
 
 - **Relationships must match the code.** Before drawing an arrow, check in the code who actually calls whom.
-  Example: ngrok forwards the request to the port of the Node server started by `httpServer`, and only `httpServer.app`
-  passes `/telegram/*` on to `telegramRouter.app`. So the arrow goes `tunnel → httpServer`, not `tunnel → telegramRouter`.
+  Example: the webhook request reaches the port of the Node server started by `httpServer`, and only `httpServer.app`
+  passes `/telegram/*` on to `telegramRouter.app`. So the arrow goes `telegram → httpServer`, not `telegram → telegramRouter`.
 - An arrow points from the caller to the callee.
 - The label says what is passed or called: a method name (`sendMessage(chatId, text)`), an HTTP request
   (`GET /current.json`) or a short phrase. Keep labels short.
