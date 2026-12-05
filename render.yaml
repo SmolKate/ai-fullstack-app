@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: ai-fullstack-app
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      - key: TELEGRAM_TOKEN
+        sync: false
+      - key: WEATHER_API_KEY
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
