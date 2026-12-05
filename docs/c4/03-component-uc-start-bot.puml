@@ -5,11 +5,9 @@ LAYOUT_WITH_LEGEND()
 
 title Level 3. Component — uc-start-bot
 
-' Общая часть всех сценариев: конфиг, Telegram, ngrok, запуск и приём вебхука.
-' Конфиг — внешний блок: секреты в .env (не в репозитории), все настройки модули импортируют из src/config.mjs
-ContainerDb_Ext(config, "Configuration", ".env, src/config.mjs", "Secrets and env values in .env (not in the repo, never logged). src/config.mjs reads them and exports one config object, incl. API URLs")
+' Общая часть всех сценариев: Telegram, запуск и приём вебхука.
+' В продакшене вебхук приходит через Render (см. 04-deployment-production.puml)
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
-Container_Ext(tunnel, "ngrok tunnel", "ngrok", "Public HTTPS address")
 
 Container_Boundary(app, "Bot application (Node.js, Hono)") {
   Component(index, "index.mjs", "Entry point", "Imports httpServer and calls httpServer.start()")
@@ -33,7 +31,7 @@ Container_Boundary(app, "Bot application (Node.js, Hono)") {
 }
 
 Rel_D(index, httpServer, "start()")
-Rel_D(tunnel, httpServer, "POST /telegram/webhook", "HTTP")
+Rel_D(telegram, httpServer, "POST /telegram/webhook", "HTTPS")
 Rel_D(httpServer, telegramRouter, "Passes /telegram/* requests, reads webhookSecret")
 Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
 Rel_D(telegramRouter, useCase, "/start + firstName")
@@ -41,10 +39,7 @@ Rel_D(telegramRouter, useCase, "/start + firstName")
 Rel_U(useCase, presenter, "reply text")
 ' Отправка ответа — в application
 Rel_D(useCase, telegramApiClient, "sendMessage")
-Rel_D(telegramApiClient, telegram, "POST /setWebhook, /sendMessage", "HTTPS, JSON")
-' Кто какие настройки читает
-Rel(httpServer, config, "config.server", "import")
-Rel_D(telegramApiClient, config, "config.telegram", "import")
+Rel_U(telegramApiClient, telegram, "POST /setWebhook, /sendMessage", "HTTPS, JSON")
 
 ' Слои друг под другом: presentation → application → adapters
 Lay_D(index, presentation)
@@ -52,6 +47,4 @@ Lay_D(presentation, application)
 Lay_D(application, adapters)
 ' Presenter — вплотную справа от роутера
 Lay_R(telegramRouter, presenter)
-' Конфиг — в ряду внешних API, первым слева
-Lay_R(config, telegram)
 @enduml

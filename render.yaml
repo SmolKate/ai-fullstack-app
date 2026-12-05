@@ -5,6 +5,11 @@ services:
     plan: free
     buildCommand: npm ci
     startCommand: npm start
+    buildFilter:
+      paths:
+        - src/**
+        - package.json
+        - package-lock.json
     envVars:
       - key: NODE_VERSION
         value: "26"
