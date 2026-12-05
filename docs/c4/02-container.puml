@@ -12,6 +12,8 @@ Person(user, "User", "Messages the bot in Telegram")
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
 System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+System_Ext(jokeapi, "JokeAPI", "v2.jokeapi.dev")
+System_Ext(dogapi, "Dog CEO API", "dog.ceo/api")
 
 System_Boundary(bot, "Telegram bot") {
   Container(app, "Bot application", "Node.js 26, Hono, @hono/node-server", "Render web service: receives the Telegram webhook, routes commands and runs bot scenarios")
@@ -19,7 +21,9 @@ System_Boundary(bot, "Telegram bot") {
 
 Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
 Rel(telegram, app, "POST /telegram/webhook + X-Telegram-Bot-Api-Secret-Token", "HTTPS, *.onrender.com")
-Rel(app, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
+Rel(app, telegram, "setWebhook, sendMessage, sendPhoto", "HTTPS, JSON")
 Rel(app, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
 Rel(app, weather, "GET /current.json?key&q&lang=ru", "HTTPS, JSON")
+Rel(app, jokeapi, "GET /joke/{category|Any}?safe-mode", "HTTPS, JSON")
+Rel(app, dogapi, "GET /breeds/image/random", "HTTPS, JSON")
 @enduml

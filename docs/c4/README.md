@@ -15,9 +15,9 @@
 
 Библиотека C4 подключается через `!include` по URL, поэтому для рендера нужен интернет.
 
-Диаграммы описывают целевое состояние по спецификациям [`01-currency-exchange.md`](../specs/01-currency-exchange.md)
-и [`02-weather.md`](../specs/02-weather.md) и пользовательским сценариям из [`docs/use-cases/user/`](../use-cases/user/).
-Предыдущие версии — в [`archive/`](./archive/): `v1` — эхо-бот, конвертация только в рубли; `v2` — один общий presenter; `v3` — токен в `token.mjs`, настройки из `process.env`; `v4` — только локальный запуск через ngrok, конфигурация отдельным контейнером.
+Диаграммы описывают целевое состояние по спецификациям [`01-currency-exchange.md`](../specs/01-currency-exchange.md),
+[`02-weather.md`](../specs/02-weather.md), [`03-joke.md`](../specs/03-joke.md), [`04-dog.md`](../specs/04-dog.md) и пользовательским сценариям из [`docs/use-cases/user/`](../use-cases/user/).
+Предыдущие версии — в [`archive/`](./archive/): `v1` — эхо-бот, конвертация только в рубли; `v2` — один общий presenter; `v3` — токен в `token.mjs`, настройки из `process.env`; `v4` — только локальный запуск через ngrok, конфигурация отдельным контейнером; `v5` — без `/joke` и `/dog`.
 
 Дополнительно к трём уровням есть **диаграммы развёртывания** — по одной на окружение: локальная разработка и продакшен на render.com.
 
@@ -34,7 +34,8 @@
 - Пользователь не обращается к боту напрямую — всё идёт через Telegram.
 - Бот получает обновления по **вебхуку** (Telegram сам делает POST-запрос), а не опросом, как в шаге `03`.
 - Бот больше не повторяет сообщения («эхо»): на всё непонятное он отвечает списком команд.
-- Два внешних сервиса данных: Frankfurter (курсы, без ключа) и WeatherAPI.com (погода, нужен персональный API-ключ).
+- Четыре внешних сервиса данных: Frankfurter (курсы, без ключа), WeatherAPI.com (погода, нужен персональный API-ключ), JokeAPI (шутки, без ключа) и Dog CEO (фото собак, без ключа).
+- Кроме текста, бот теперь присылает картинки: фото собаки приходит в чат изображением, а не ссылкой.
 
 ---
 
@@ -53,6 +54,8 @@
 - Секрет приходит в заголовке `X-Telegram-Bot-Api-Secret-Token` каждого вебхука: запросы без него получают `404`.
 - Курс запрашивается сразу для пары валют: `GET /v2/rate/{из}/{в}`.
 - Погода запрашивается с `lang=ru` и ключом `WEATHER_API_KEY`; ключ не попадает ни в репозиторий, ни в логи.
+- Шутка запрашивается всегда в безопасном режиме: `GET /joke/{категория}?safe-mode`, без категории — `Any`. Неизвестную категорию сервис возвращает как `error: true` в теле — это ожидаемое «не найдено», а не сбой.
+- Фото: бот берёт у Dog CEO адрес картинки (`GET /breeds/image/random`) и передаёт его в Telegram методом `sendPhoto`; скачивает картинку сам Telegram.
 
 ---
 
@@ -74,6 +77,8 @@
 | `uc-start-bot` | [`03-component-uc-start-bot.puml`](./03-component-uc-start-bot.puml) |
 | `uc-convert-currency` | [`03-component-uc-convert-currency.puml`](./03-component-uc-convert-currency.puml) |
 | `uc-show-weather` | [`03-component-uc-show-weather.puml`](./03-component-uc-show-weather.puml) |
+| `uc-tell-joke` | [`03-component-uc-tell-joke.puml`](./03-component-uc-tell-joke.puml) |
+| `uc-show-dog-photo` | [`03-component-uc-show-dog-photo.puml`](./03-component-uc-show-dog-photo.puml) |
 | `uc-get-command-list` | [`03-component-uc-get-command-list.puml`](./03-component-uc-get-command-list.puml) |
 
 **Как обрабатывается сообщение** (на примере `/weather Москва`):
@@ -90,12 +95,21 @@
 | `/start` | `startBotUseCase.execute({ chatId, firstName })` | `startBotPresenter`: `greeting(firstName)` — с именем или без | — | `uc-start-bot` |
 | `/convert <сумма> <из> <в>` | `convertCurrencyUseCase.execute({ chatId, amount, from, to })` | `convertCurrencyPresenter`: `result`, `badFormat`, `notFound`, `serviceError` | Frankfurter API | `uc-convert-currency` |
 | `/weather <город>` | `showWeatherUseCase.execute({ chatId, city })` | `showWeatherPresenter`: `weather`, `noCity`, `notFound`, `serviceError` | WeatherAPI.com | `uc-show-weather` |
-| всё остальное: текст, `/foo`, стикер, фото | `getCommandListUseCase.execute({ chatId })` | `getCommandListPresenter`: `commandList` — только `/convert` и `/weather`, без `/start` | — | `uc-get-command-list` |
+| `/joke [категория]` | `tellJokeUseCase.execute({ chatId, args })` | `tellJokePresenter`: `joke(joke)` — одна часть или завязка + пустая строка + развязка, `badFormat`, `notFound(category)`, `serviceError`, `hint` | JokeAPI | `uc-tell-joke` |
+| `/dog` (слова после команды игнорируются) | `showDogPhotoUseCase.execute({ chatId })` | `showDogPhotoPresenter`: `serviceError`, `sendError` (у фото подписи нет) | Dog CEO API | `uc-show-dog-photo` |
+| всё остальное: текст, `/foo`, стикер, фото | `getCommandListUseCase.execute({ chatId })` | `getCommandListPresenter`: `commandList` — `/convert`, `/weather`, `/joke`, `/dog`, без `/start` | — | `uc-get-command-list` |
 
-Все тексты ответов (на русском) лежат в presenter'ах (presentation), по одному на сценарий; они только строят текст. Отправляют ответ сценарии через Telegram Bot API (`sendMessage`).
+Все тексты ответов (на русском) лежат в presenter'ах (presentation), по одному на сценарий; они только строят текст. Отправляют ответ сценарии через Telegram Bot API: текст — `sendMessage`, фото — `sendPhoto`.
+Текст шутки бот не переводит: он приходит из JokeAPI на английском и показывается как есть, presenter добавляет только `😄` и разбивку на завязку и развязку.
+
+**Сценарий `/joke`:** роутер передаёт сценарию слова после команды; сам сценарий решает, что больше одного слова — неверный формат (`badFormat`). Категорию приводит к виду сервиса (`programming` → `Programming`) адаптер или сценарий — регистр для пользователя не важен.
+
+**Сценарий `/dog`:** `showDogPhotoUseCase` получает адрес картинки у `dogApiClient` и отправляет её через `telegramApiClient.sendPhoto`. Ошибки различаются:
+сервис фото не ответил — `serviceError`; адрес получен, но Telegram отклонил `sendPhoto` — `sendError`. Оба текста уходят через `sendMessage`.
 
 **Настройки** на диаграммах не показаны. Значения берутся из переменных окружения: локально — из `.env`, на Render — из настроек сервиса.
 [`../../src/config.mjs`](../../src/config.mjs) читает `process.env` и экспортирует один объект `config` с группами по сервисам; каждый модуль импортирует его сам.
+Для новых сервисов нужны группы `config.jokeApi` и `config.dogApi` с `apiUrl` — ключей у них нет, новых переменных в `.env` не появляется.
 Секрет вебхука в конфиге не хранится: `telegramRouter` генерирует его заново при каждом запуске.
 
 ---
@@ -122,9 +136,12 @@
 - Бесплатный план, один экземпляр: после ~15 минут без запросов сервис засыпает, первый вебхук будит его с задержкой.
 - Репозиторий и автодеплой из GitHub на диаграмму не попадают: это доставка кода, а не то, что работает.
 
-**Что изменилось относительно [`archive/v4`](./archive/v4/README.md):**
+**Что изменилось относительно [`archive/v5`](./archive/v5/README.md):**
 
-- Контейнерная диаграмма показывает продакшен на Render: ngrok с неё убран и перенесён на диаграмму локального развёртывания.
-- Конфигурация (`.env`, `src/config.mjs`) больше не отдельный контейнер и не компонент: переменные окружения на диаграммах не показываются, стрелки `→ config` удалены.
-- На компонентных диаграммах вебхук идёт `Telegram → httpServer`.
-- Добавлены две диаграммы развёртывания: локальная и продакшен.
+- Новые команды `/joke [категория]` и `/dog` и внешние системы JokeAPI и Dog CEO API — на уровнях 1 и 2.
+- Две новые компонентные диаграммы: [`03-component-uc-tell-joke.puml`](./03-component-uc-tell-joke.puml) и [`03-component-uc-show-dog-photo.puml`](./03-component-uc-show-dog-photo.puml) — свои use case, presenter и адаптер (`jokeApiClient`, `dogApiClient`).
+- У `telegramApiClient` появился метод `sendPhoto` — во всех компонентных диаграммах.
+- Приветствие (`startBotPresenter.greeting`) и список команд (`getCommandListPresenter.commandList`) дополнены `/joke` и `/dog`. Строку `/start — приветствие` в список не добавляем: в `03-joke.md` и `04-dog.md` (FR-4) она снова появилась, но в `01` и `02` помечена как ошибка спецификации.
+- Диаграммы развёртывания не изменились.
+
+**Расхождения с текущим кодом:** в `src/` пока нет `tellJokeUseCase`, `showDogPhotoUseCase`, их presenter'ов, `jokeApiClient`, `dogApiClient`, метода `telegramApiClient.sendPhoto`, веток `/joke` и `/dog` в `telegramRouter` и групп `jokeApi`/`dogApi` в `config` — это целевое состояние, которое ещё предстоит реализовать.
