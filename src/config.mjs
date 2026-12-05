@@ -34,6 +34,14 @@ export const config = {
   frankfurter: {
     apiUrl: 'https://api.frankfurter.dev/v2',
   },
+  // JokeAPI, шутки
+  jokeApi: {
+    apiUrl: 'https://v2.jokeapi.dev',
+  },
+  // Dog CEO API, фото собак
+  dogApi: {
+    apiUrl: 'https://dog.ceo/api',
+  },
 }
 
 // Проверка при старте: без любой обязательной настройки бот не запускается.

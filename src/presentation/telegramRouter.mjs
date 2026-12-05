@@ -3,6 +3,8 @@ import { startBotUseCase } from '../application/startBotUseCase.mjs'
 import { getCommandListUseCase } from '../application/getCommandListUseCase.mjs'
 import { convertCurrencyUseCase } from '../application/convertCurrencyUseCase.mjs'
 import { showWeatherUseCase } from '../application/showWeatherUseCase.mjs'
+import { tellJokeUseCase } from '../application/tellJokeUseCase.mjs'
+import { showDogPhotoUseCase } from '../application/showDogPhotoUseCase.mjs'
 
 // Маршруты /telegram/*: сюда Telegram присылает обновления.
 
@@ -55,6 +57,12 @@ export const telegramRouter = {
     } else if (command === '/weather') {
       // Город может быть из нескольких слов: "Нижний Новгород"
       await showWeatherUseCase.execute({ chatId, city: args.join(' ') })
+    } else if (command === '/joke') {
+      // Формат (одно слово или ничего) проверяет сам сценарий
+      await tellJokeUseCase.execute({ chatId, args })
+    } else if (command === '/dog') {
+      // Слова после команды игнорируются
+      await showDogPhotoUseCase.execute({ chatId })
     } else {
       await getCommandListUseCase.execute({ chatId })
     }
