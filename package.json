@@ -1,10 +1,16 @@
 {
-  "name": "bot",
+  "name": "hono-server",
   "version": "1.0.0",
-  "description": "",
-  "main": "01-simplest-bot/index.mjs",
+  "private": true,
+  "type": "module",
+  "main": "src/index.mjs",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node --env-file-if-exists=.env src/index.mjs",
+    "debug": "node --env-file-if-exists=.env --watch --inspect-brk src/index.mjs",
+    "tunnel": "ngrok http 3000 --url https://unsaved-reward-scavenger.ngrok-free.dev"
   },
-  "private": true
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
+  }
 }

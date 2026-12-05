@@ -1,4 +1,4 @@
-import { TELEGRAM_TOKEN } from '../token.mjs'
+import { TELEGRAM_TOKEN } from '../../token.mjs'
 
 const url = `https://api.telegram.org/bot${TELEGRAM_TOKEN}/getUpdates`
 const response = await fetch(url)

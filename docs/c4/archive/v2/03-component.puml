@@ -1,0 +1,71 @@
+@startuml C4_Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Level 3. Component — Bot application
+
+' Конфиг с ключами и токенами — внешний блок, в репозиторий не попадает
+ContainerDb_Ext(config, "Configuration", ".env, token.mjs", "PORT, PUBLIC_URL, WEATHER_API_KEY (.env); TELEGRAM_TOKEN (token.mjs). Not in the repo, never logged")
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+Container_Ext(tunnel, "ngrok tunnel", "ngrok", "Public HTTPS address")
+
+Container_Boundary(app, "Bot application (Node.js, Hono)") {
+  Component(index, "index.mjs", "Entry point", "Imports httpServer and calls httpServer.start()")
+
+  Boundary(presentation, "presentation") {
+    Component(httpServer, "httpServer", "Object, Hono + @hono/node-server", "Mounts route groups, returns 404 for unknown paths, starts the server and sets the webhook")
+    Component(telegramRouter, "telegramRouter", "Object, Hono", "Checks the webhook secret, ignores updates without a new message, parses the command (any case, without @bot) and its arguments, imports telegramMessagePresenter and passes it into the matching scenario. Webhook secret is generated in memory on startup")
+    Component(telegramMessagePresenter, "telegramMessagePresenter", "Object", "All reply texts in Russian: start, commandList, convert*, weather*. Only builds text, sends nothing")
+  }
+
+  ' Сценарии — отдельные объекты xxxUseCase с методом execute, по одному на файл из docs/use-cases/user/.
+  ' messagePresenter не импортируют: получают его параметром от telegramRouter, берут у него текст и отправляют ответ сами
+  Boundary(application, "application") {
+    Component(startBot, "startBotUseCase", "Object, execute()", "uc-start-bot: greeting with the user's name or without it")
+    Component(convertCurrency, "convertCurrencyUseCase", "Object, execute()", "uc-convert-currency: validates amount and codes, converts by the rate")
+    Component(showWeather, "showWeatherUseCase", "Object, execute()", "uc-show-weather: checks the city, shows the current weather")
+    Component(getCommandList, "getCommandListUseCase", "Object, execute()", "uc-get-command-list: replies to anything else with the command list")
+  }
+
+  Boundary(adapters, "adapters") {
+    Component(telegramApiClient, "telegramApiClient", "Object, fetch", "setWebhook, sendMessage")
+    Component(frankfurterApiClient, "frankfurterApiClient", "Object, fetch", "getRate(from, to)")
+    Component(weatherApiClient, "weatherApiClient", "Object, fetch", "getCurrentWeather(city)")
+  }
+}
+
+Rel_D(index, httpServer, "start()")
+Rel_D(tunnel, httpServer, "POST /telegram/webhook", "HTTP")
+Rel_D(httpServer, telegramRouter, "Passes /telegram/* requests, reads webhookSecret")
+Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
+' telegramRouter импортирует telegramMessagePresenter и передаёт его вниз, в сценарий, параметром
+Rel_R(telegramRouter, telegramMessagePresenter, "imports")
+Rel_D(telegramRouter, startBot, "/start + messagePresenter")
+Rel_D(telegramRouter, convertCurrency, "/convert + messagePresenter")
+Rel_D(telegramRouter, showWeather, "/weather + messagePresenter")
+Rel_D(telegramRouter, getCommandList, "anything else + messagePresenter")
+' Отправка ответа — в application
+Rel_D(startBot, telegramApiClient, "sendMessage")
+Rel_D(convertCurrency, telegramApiClient, "sendMessage")
+Rel_D(showWeather, telegramApiClient, "sendMessage")
+Rel_D(getCommandList, telegramApiClient, "sendMessage")
+Rel_D(convertCurrency, frankfurterApiClient, "getRate(from, to)")
+Rel_D(showWeather, weatherApiClient, "getCurrentWeather(city)")
+Rel_D(telegramApiClient, telegram, "POST /setWebhook, /sendMessage", "HTTPS, JSON")
+Rel_D(frankfurterApiClient, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel_D(weatherApiClient, weather, "GET /current.json", "HTTPS, JSON")
+' Кто какие настройки читает
+Rel(httpServer, config, "PORT, PUBLIC_URL", "process.env")
+Rel_D(telegramApiClient, config, "TELEGRAM_TOKEN", "import")
+Rel_D(weatherApiClient, config, "WEATHER_API_KEY", "process.env")
+
+' Слои друг под другом: presentation → application → adapters
+Lay_D(index, presentation)
+Lay_D(presentation, application)
+Lay_D(application, adapters)
+' Конфиг — в ряду внешних API, первым слева
+Lay_R(config, telegram)
+@enduml
